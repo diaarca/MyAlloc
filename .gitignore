@@ -1,0 +1,5 @@
+.vscode
+.gdb_history
+*.o
+mem_shell
+**/.DS_Store

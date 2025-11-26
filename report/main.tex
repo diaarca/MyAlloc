@@ -1,0 +1,193 @@
+\documentclass[12pt, letterpaper]{article}
+\usepackage[top=0.3in, bottom=0.3in, left=0.8in, right=0.8in]{geometry}
+\usepackage{graphicx}
+\usepackage{multicol}
+\usepackage{listings}
+\usepackage{xcolor}
+
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.95,0.95,0.92}
+
+\lstdefinestyle{mystyle}{
+    backgroundcolor=\color{backcolour},   
+    commentstyle=\color{codegreen},
+    keywordstyle=\color{magenta},
+    numberstyle=\tiny\color{codegray},
+    stringstyle=\color{codepurple},
+    basicstyle=\ttfamily\footnotesize,
+    breakatwhitespace=false,         
+    breaklines=true,                 
+    captionpos=b,                    
+    keepspaces=true,                 
+    numbers=left,                    
+    numbersep=5pt,                  
+    showspaces=false,                
+    showstringspaces=false,
+    showtabs=false,                  
+    tabsize=2
+}
+
+\lstset{style=mystyle}
+
+\title{Report for Lab 2: Memory Allocator}
+\author{Thomas Civade and Dylan Grousson, M1 moSIG}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\section{Description Of The Used Developpement Platform}
+For this practical work we mainly developped and tested the code on one of our
+  computer which is a laptop. This laptop is on a Debian GNU/Linux 12
+  distribution and the architecture of the CPU is a Intel x86\textunderscore
+  64.
+
+\section{Implemented Features}
+\begin{itemize}
+  \item The Fast Pools
+  \item The Standard Pool
+  \item Memory Heap Display (Design choice discussed in Section
+    \ref{sec:heap_display})
+  \item Placement Policies (both \textit{BestFit} and \textit{NextFit})
+  \item Alignement Constraints (with variable sizes, must be a power of 2)
+  \item Safety check: Forgetting to free memory, Calling \textit{free()}
+    incorrectly, Corrupting the allocator metadata (algorithms explained in
+    Section\ref{sec:safety_check})
+\end{itemize}
+
+\newpage
+\section{Design Choices}
+\subsection{Display Of The Heap Memory}
+\label{sec:heap_display}
+For the display of the memory heap in our implementation, we decided to
+  represent more than a byte with a "." or a "X". Indeed, as our total memory
+  space is rather large, using one character per free or allocated byte took up
+  far too much space from our point of view. Then, in the case of the fast
+  pools, a character represent \textit{pool\textunderscore block\textunderscore
+  size} free/allocated bytes in the memory heap. In the case of the standard
+  pool memory allocation we cannot re use the same convention because we have
+  variable block size. Then we decided to explicitly tell how much bytes are
+  allocated or are free, those values includes both the header and the footer.\\
+For example, with the \textit{memory\textunderscore display.in} example we
+  obtain this representation:
+\begin{figure}[h!]
+  \centering
+  \includegraphics[width=.9\textwidth]{images/memory_display.png}
+  \caption{Memory heap display for the given example}
+\end{figure}
+
+\label{sec:safety_check}
+\subsection{Safety Check Algorithms}
+\subsubsection{Forgetting To Free Memmory}
+In this safety check, we are looping through every pools and then in every
+  memory block. We encoded in the header/footer a bit that tells us if a block
+  is free or not. According to this, we only need to verify this bit for each
+  block during our looping, if the program exit without freeing all allocations,
+  we send a message in the console.
+
+\subsubsection{Calling \textit{free()} Incorrectly}
+Here, we decided at every call to our \textit{free()} function to verify if it
+  was a legal call. For this verification, we are checking if the address if
+  well in our allocated block and if the block is an allocated block. If we see
+  a wrong use of the \textit{free()} function we are exiting the program with an
+  error message in the console.
+
+\subsubsection{Corrupting The Allocator Metadata}
+In order to implents this safety check, we decided to verify this metadata
+  corruption each time we are on a block (looping through for allocating or
+  freeing block). In this verification, we check if the block is inside our
+  allocation, if it is at least 16 byte longer (mimimum size for the previous +
+  next), if the block size doesen't go outside the total allocated size and
+  if it's footer and header are the same. Also for the free blocks, we are
+  verifying that the previous and the next block are coherent blocks (in the
+  total allocated size). When this safety check isn't respected, we are exiting
+  the program with and error message in the console.
+
+\section{Question Awnsers}
+\subsection{Explain why a LIFO policy for free block allocation is interesting
+    in the context of fast pools:}
+There is not advatages to sort the list by memory address here, because we never
+  coalse the blocks (because we are using a segretaded list policy). Also, we
+  every time have access to the head of the corresponding free list. Then we
+  can insert a new free block in a constant time in our free list.
+
+\subsection{Describe the main principles of the algorithm you use to insert a
+  freed block back into the free list, and to apply coalescing if need be:}
+For the implementation of our \textit{mem\textunderscore free\textunderscore
+  standard\textunderscore pool()} function, we decided to exploit the footer
+  information of our blocks that gave us the size of the block. Indeed,
+  starting on the current block that we want to free, we are looking on
+  the previous blocks (both allocated and freed ones). This is here the footer
+  information that allow us to jump block by block without looping through the
+  free list. When found for the first time a free block we will link it to our
+  current block and we also check if these blocks are contiguous for merging
+  them. Then we can get the next block from the previous on (it was its next) 
+  we can now link the current and the next and merge them if they are
+  contiguous. In our algorithm we are treating an only particular case that is
+  when we are not finding any previous free block, then we set the head of our
+  free list as the next of our current block and then putting it as the new
+  head of the free list.
+
+\newpage
+\section{Created Tests Description}
+\subsection{Tests in the "tests" directory (Both Simple And Advanced Version)}
+In order to test our memory allocator, we created multiple test scripts for some
+  rare cases in practice that we should cover with our implementation. To make
+  their use more easy for us during the implementations, we implemented a little
+  script \textit{test.sh} that allow use to run every \textit{.in} files in the
+  \textit{tests} directory with every 3 policies (and with all
+  \textit{MEM\textunderscore ALIGN} values in the case of the advanced part) in
+  one command, it was espacially really usefull when we where correcting some
+  features and that we wanted to be sure that our patch wasn't destroying other
+  parts in our allocator.\\
+There is a list of all created tests:
+\begin{itemize}
+  \item \textit{split.in}: this script test if our memory allocator is able to
+    split a free block in smaller ones for an allocation
+  \item \textit{leftmerge.in}: this script is here for making sure that our
+    allocator is merging at the left of a block when he is freed
+  \item \textit{rightmerge.in}: this is the same as the previous one, but here
+    we are in the case of a merge at the right of a block that we are freeing
+  \item \textit{bothmerge.in}: this one is simulating the case where a block
+    that we are going to free have free blocks at the left and at the right to
+    be sure that we are able to merge 3 blocks during a free process
+  \item \textit{fullfast.in}: in that test, we are filling all free blocks in
+    our 1024 free list for being sure that we are able to fill it normally
+  \item \textit{fullstandard.in}: finally, we want to be sure that we can fill
+    entirely the standard pool and also that we can free some blocks and refill
+    them with blocks of other sizes
+\end{itemize}
+
+\subsection{Tests in the "ctests" directory (Only In Advanced Version)}
+During the imlplementation of our safety checks, we noticed that some test
+  cases where hard to manage with our current tests scripts. Then, we decided to
+  implements some C sources files as tests (they are all located in the
+  \textit{ctests} directory and they can be all compiled by running the command:
+  \textbf{\textit{make ctests}}).\\
+There is the tests we made in C files:
+\begin{itemize}
+  \item \textit{forget\textunderscore free.c}: trying to exit without freeing
+    an allocated block
+  \item \textit{double\textunderscore free.c}: trying to free twice time the
+    same address
+  \item \textit{fraction\textunderscore free.c}: trying to free at a non
+    address beginning address 
+  \item \textit{not\textunderscore allocated\textunderscore free.c}: trying to
+    free outside our memory allocation
+  \item \textit{overwrite\textunderscore footer.c}: trying to alterate the
+    footer of the memory block
+  \item \textit{overwrite\textunderscore header.c}: trying to alterate the
+    header of the memory block
+  \item \textit{overwrite\textunderscore free\textunderscore block .c}: trying
+    to write in a freed address and then to reallocate the same memory
+    space 
+\end{itemize}
+
+\section{Feedback On The Lab}
+In it generality, this project was really interesting and challenging. It was
+   really captivating to see how a memory allocator work at it really low level
+   and the pointer arithmetic with all studied strategies makes all this work
+   not that easy for us.
+\end{document}
